@@ -7,6 +7,16 @@ use walkdir::WalkDir;
 /// Project folder passed on the command line (if any), resolved at startup.
 struct LaunchArgs(Mutex<Option<String>>);
 
+/// HTTP client for the translation backends.
+fn http() -> reqwest::Client {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        // Same provider the updater installs; aws-lc-rs (post-quantum) would add a large C dependency.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    reqwest::Client::new()
+}
+
 #[derive(Deserialize)]
 struct DeeplResponse {
     translations: Vec<DeeplText>,
@@ -27,11 +37,6 @@ async fn deepl_translate(
     target_lang: String,
     xml: bool,
 ) -> Result<Vec<String>, String> {
-    if rustls::crypto::CryptoProvider::get_default().is_none() {
-        // Same provider the updater installs; aws-lc-rs (post-quantum) would add a large C dependency.
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    }
     let key = api_key.trim();
     // Free-plan keys end in ":fx" and must use the free endpoint.
     let host = if key.ends_with(":fx") {
@@ -48,7 +53,7 @@ async fn deepl_translate(
     if xml {
         body["tag_handling"] = "xml".into();
     }
-    let res = reqwest::Client::new()
+    let res = http()
         .post(format!("https://{host}/v2/translate"))
         .header("Authorization", format!("DeepL-Auth-Key {key}"))
         .json(&body)
@@ -66,6 +71,143 @@ async fn deepl_translate(
     }
     let data: DeeplResponse = res.json().await.map_err(|e| e.to_string())?;
     Ok(data.translations.into_iter().map(|t| t.text).collect())
+}
+
+#[derive(Deserialize)]
+struct OllamaTags {
+    models: Vec<OllamaModel>,
+}
+
+#[derive(Deserialize)]
+struct OllamaModel {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct OllamaChat {
+    message: OllamaMessage,
+}
+
+#[derive(Deserialize)]
+struct OllamaMessage {
+    content: String,
+}
+
+fn ollama_unreachable(url: &str, e: reqwest::Error) -> String {
+    format!("Could not reach Ollama at {url}. Is it running? ({e})")
+}
+
+/// Names of the models installed in the Ollama instance at `url`.
+#[tauri::command]
+async fn ollama_models(url: String) -> Result<Vec<String>, String> {
+    let url = url.trim_end_matches('/');
+    let res = http()
+        .get(format!("{url}/api/tags"))
+        .send()
+        .await
+        .map_err(|e| ollama_unreachable(url, e))?;
+    let tags: OllamaTags = res.json().await.map_err(|e| e.to_string())?;
+    Ok(tags.models.into_iter().map(|m| m.name).collect())
+}
+
+/// Ask an Ollama model for one answer per text, with `instructions` as the system prompt.
+#[tauri::command]
+async fn ollama_translate(
+    url: String,
+    model: String,
+    instructions: String,
+    texts: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let url = url.trim_end_matches('/');
+    let client = http();
+    let mut out = Vec::with_capacity(texts.len());
+    for text in texts {
+        let body = serde_json::json!({
+            "model": model,
+            "stream": false,
+            "think": false,
+            "options": { "temperature": 0 },
+            "messages": [
+                { "role": "system", "content": instructions },
+                { "role": "user", "content": text }
+            ]
+        });
+        let res = client
+            .post(format!("{url}/api/chat"))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| ollama_unreachable(url, e))?;
+        if !res.status().is_success() {
+            let status = res.status();
+            let detail = res.text().await.unwrap_or_default();
+            return Err(format!("Ollama error {status}: {detail}"));
+        }
+        let chat: OllamaChat = res.json().await.map_err(|e| e.to_string())?;
+        out.push(chat.message.content);
+    }
+    Ok(out)
+}
+
+/// Path of the bundled Apple Intelligence helper (a sidecar next to the app binary).
+#[cfg(target_os = "macos")]
+fn apple_ai_helper() -> Result<std::path::PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(exe.with_file_name("apple-ai"))
+}
+
+/// Run the helper; its stderr is the error message shown to the user.
+#[cfg(target_os = "macos")]
+fn run_apple_ai(arg: &str, input: Option<String>) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(apple_ai_helper()?)
+        .arg(arg)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Apple Intelligence helper missing: {e}"))?;
+    if let Some(input) = input {
+        child
+            .stdin
+            .take()
+            .ok_or("no stdin")?
+            .write_all(input.as_bytes())
+            .map_err(|e| e.to_string())?;
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).into_owned())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn run_apple_ai(_arg: &str, _input: Option<String>) -> Result<String, String> {
+    Err("Apple Intelligence is only available on macOS".into())
+}
+
+/// Ok when the on-device Apple Intelligence model can be used, otherwise the reason.
+#[tauri::command]
+async fn apple_ai_status() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| run_apple_ai("status", None).map(|_| ()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// One answer per text from the on-device Apple Intelligence model.
+#[tauri::command]
+async fn apple_ai_translate(
+    instructions: String,
+    texts: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let input = serde_json::json!({ "instructions": instructions, "texts": texts }).to_string();
+    let out = tauri::async_runtime::spawn_blocking(move || run_apple_ai("translate", Some(input)))
+        .await
+        .map_err(|e| e.to_string())??;
+    serde_json::from_str(&out).map_err(|e| e.to_string())
 }
 
 /// Returns the project folder the app was launched with (`t3lang <folder>`).
@@ -255,7 +397,11 @@ pub fn run() {
             trash_paths,
             initial_project,
             install_cli,
-            deepl_translate
+            deepl_translate,
+            ollama_models,
+            ollama_translate,
+            apple_ai_status,
+            apple_ai_translate
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

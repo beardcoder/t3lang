@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { useSnapshot } from 'valtio';
 import { app } from '../lib/state';
+import { settings } from '../lib/settings';
+import { TRANSLATOR_LABEL } from '../lib/translate';
 import type { XliffVersion } from '../lib/xliff/types';
 import { Icon } from './Icon';
 import s from './BulkBar.module.css';
@@ -22,6 +25,7 @@ export function BulkBar({
 }) {
 	const [text, setText] = useState('');
 	const n = keys.length;
+	const { translator } = useSnapshot(settings);
 
 	function setTranslation() {
 		if (!activeLang) return;
@@ -35,7 +39,7 @@ export function BulkBar({
 		const overwrite =
 			filled > 0 &&
 			confirm(`${filled} of ${n} selected entries already have a ${activeLang} translation.\n\nOK overwrites them, Cancel translates only the empty ones.`);
-		void app.translateWithDeepl(keys, activeLang, overwrite);
+		void app.translateEntries(keys, activeLang, overwrite);
 	}
 
 	function remove() {
@@ -116,8 +120,12 @@ export function BulkBar({
 						</>
 					)}
 
-					<button className={s.textBtn} onClick={translate} title={`Translate the selected entries into ${activeLang} with DeepL`}>
-						<Icon name="globe" size={12} stroke={2} /> DeepL
+					<button
+						className={s.textBtn}
+						onClick={translate}
+						title={`Translate the selected entries into ${activeLang} with ${TRANSLATOR_LABEL[translator]}`}
+					>
+						<Icon name="globe" size={12} stroke={2} /> Translate
 					</button>
 
 					<span className={s.sep}></span>

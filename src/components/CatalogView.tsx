@@ -8,6 +8,8 @@ import { languageLabel } from '../lib/xliff/typo3';
 import type { Catalog } from '../lib/project';
 import { showCatalogMenu, showLanguageMenu } from '../lib/contextMenu';
 import { cx } from '../lib/hooks';
+import { settings } from '../lib/settings';
+import { TRANSLATOR_LABEL } from '../lib/translate';
 import { Icon } from './Icon';
 import { EntryRow } from './EntryRow';
 import { Welcome } from './Welcome';
@@ -38,6 +40,7 @@ export function CatalogView({
 	onExport: () => void;
 }) {
 	const snap = useSnapshot(app, { sync: true });
+	const { translator } = useSnapshot(settings);
 	const cat = snap.active as Catalog | undefined;
 	const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 3 } }));
 
@@ -130,6 +133,19 @@ export function CatalogView({
 		if (from >= 0 && to >= 0) app.reorderUnits(arrayMove([...units], from, to));
 	}
 
+	// Entries the Translate button fills: a source text but no translation yet.
+	const missing = activeLang
+		? cat.units.filter((u) => u.source.trim() && !(u.targets[activeLang]?.value ?? '').trim()).length
+		: 0;
+
+	function translateMissing() {
+		if (!activeLang) return;
+		const keys = live.units.map((u) => u.key);
+		if (missing) void app.translateEntries(keys, activeLang, false);
+		else if (confirm(`All ${activeLang} entries are translated. Translate all ${keys.length} again and overwrite them?`))
+			void app.translateEntries(keys, activeLang, true);
+	}
+
 	const gridCols = activeLang
 		? '30px 18px minmax(150px, 0.85fr) minmax(220px, 1.5fr) minmax(220px, 1.5fr) 236px'
 		: '30px 18px minmax(150px, 0.85fr) minmax(220px, 1fr) 72px';
@@ -194,6 +210,21 @@ export function CatalogView({
 							<kbd>⌘F</kbd>
 						)}
 					</label>
+					{activeLang && (
+						<button
+							className={cx('mac-btn', s.translate)}
+							onClick={translateMissing}
+							disabled={snap.translating > 0}
+							title={
+								missing
+									? `Translate the ${missing} empty ${activeLang} entries with ${TRANSLATOR_LABEL[translator]}`
+									: `Translate all ${activeLang} entries again with ${TRANSLATOR_LABEL[translator]}`
+							}
+						>
+							<Icon name="globe" size={13} stroke={1.8} />
+							{snap.translating > 0 ? 'Translating…' : missing ? `Translate ${missing} missing` : 'Translate'}
+						</button>
+					)}
 					<button className="tool-btn" onClick={onAddUnit} title="New entry" aria-label="New entry">
 						<Icon name="plus" size={15} stroke={1.7} />
 					</button>

@@ -1,7 +1,7 @@
 import { proxy, snapshot } from 'valtio';
 import { parseXliff } from './xliff/parse';
 import { serializeXliff } from './xliff/serialize';
-import { deeplTranslate } from './deepl';
+import { BATCH, TRANSLATOR_LABEL, translateBatch, translatorProblem } from './translate';
 import { settings, type RecentEntry } from './settings';
 import {
 	addLanguageToCatalog,
@@ -61,6 +61,8 @@ class AppState {
 	activeId: string | null = null;
 	loading = false;
 	search = '';
+	/** Number of machine translation runs in progress (toolbar and single entries can overlap). */
+	translating = 0;
 	toasts: Toast[] = [];
 
 	private toastSeq = 0;
@@ -345,12 +347,13 @@ class AppState {
 		this.toast('success', `Updated ${n} ${n === 1 ? 'entry' : 'entries'}`);
 	}
 
-	/** Machine-translate the source of the given entries into `lang` with DeepL. */
-	async translateWithDeepl(keys: Iterable<string>, lang: string, overwrite: boolean) {
+	/** Machine-translate the source of the given entries into `lang` with the provider from Settings. */
+	async translateEntries(keys: Iterable<string>, lang: string, overwrite: boolean, quiet = false) {
 		const cat = this.active;
 		if (!cat) return;
-		if (!settings.deeplApiKey) {
-			this.toast('error', 'Add your DeepL API key in Settings (⌘,)');
+		const problem = translatorProblem();
+		if (problem) {
+			this.toast('error', problem);
 			return;
 		}
 		const pick = new Set(keys);
@@ -361,24 +364,33 @@ class AppState {
 			this.toast('info', 'Nothing to translate');
 			return;
 		}
-		this.toast('info', `Translating ${units.length} ${units.length === 1 ? 'entry' : 'entries'} with DeepL…`);
+		const name = TRANSLATOR_LABEL[settings.translator];
+		const size = BATCH[settings.translator];
+		if (!quiet) this.toast('info', `Translating ${units.length} ${units.length === 1 ? 'entry' : 'entries'} with ${name}…`);
+		let done = 0;
+		this.translating++;
 		try {
-			// Markup and plain text go in separate requests: XML tag handling would mangle a plain `&` or `<`.
+			// Markup and plain text go in separate batches: markup needs XML-aware handling.
 			for (const markup of [false, true]) {
 				const group = units.filter((u) => !!u.sourceHasMarkup === markup);
-				if (!group.length) continue;
-				const texts = await deeplTranslate(settings.deeplApiKey, group.map((u) => u.source), cat.sourceLanguage, lang, markup);
-				group.forEach((u, i) => {
-					const t = (u.targets[lang] ??= { value: '', notes: [] });
-					t.value = texts[i];
-					t.hasMarkup = markup || undefined;
-					t.state = 'translated';
-				});
-				cat.dirty = true;
+				for (let i = 0; i < group.length; i += size) {
+					const batch = group.slice(i, i + size);
+					const texts = await translateBatch(batch.map((u) => u.source), cat.sourceLanguage, lang, markup);
+					batch.forEach((u, j) => {
+						const t = (u.targets[lang] ??= { value: '', notes: [] });
+						t.value = texts[j];
+						t.hasMarkup = markup || undefined;
+						t.state = 'translated';
+					});
+					cat.dirty = true;
+					done += batch.length;
+				}
 			}
-			this.toast('success', `Translated ${units.length} ${units.length === 1 ? 'entry' : 'entries'} into ${lang}`);
+			if (!quiet) this.toast('success', `Translated ${done} ${done === 1 ? 'entry' : 'entries'} into ${lang} with ${name}`);
 		} catch (e) {
-			this.toast('error', `DeepL: ${e}`);
+			this.toast('error', `${name}: ${e}${done ? ` (${done} entries were translated before the error)` : ''}`);
+		} finally {
+			this.translating--;
 		}
 	}
 

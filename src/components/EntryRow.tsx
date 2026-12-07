@@ -3,6 +3,8 @@ import { useSnapshot } from 'valtio';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { app } from '../lib/state';
+import { settings } from '../lib/settings';
+import { TRANSLATOR_LABEL } from '../lib/translate';
 import type { CatalogUnit, TargetEntry } from '../lib/project';
 import type { XliffVersion } from '../lib/xliff/types';
 import { cx, useAutosize } from '../lib/hooks';
@@ -18,10 +20,12 @@ function ensureTarget(unit: CatalogUnit, lang: string): TargetEntry {
 function AutoTextarea({
 	value,
 	placeholder,
+	className,
 	onChange
 }: {
 	value: string;
 	placeholder?: string;
+	className?: string;
 	onChange: (v: string) => void;
 }) {
 	const ref = useRef<HTMLTextAreaElement>(null);
@@ -29,7 +33,7 @@ function AutoTextarea({
 	return (
 		<textarea
 			ref={ref}
-			className={s.fld}
+			className={cx(s.fld, className)}
 			rows={1}
 			placeholder={placeholder}
 			value={value}
@@ -63,7 +67,9 @@ export const EntryRow = memo(function EntryRow({
 }) {
 	// sync: update synchronously so controlled inputs keep their caret position
 	const u = useSnapshot(unit, { sync: true });
+	const { translator } = useSnapshot(settings);
 	const [expanded, setExpanded] = useState(false);
+	const [translating, setTranslating] = useState(false);
 	const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
 		id: u.key,
 		disabled: reorderDisabled
@@ -71,6 +77,13 @@ export const EntryRow = memo(function EntryRow({
 
 	const t = activeLang ? u.targets[activeLang] : undefined;
 	const empty = activeLang ? !(t?.value ?? '').trim() : false;
+
+	async function translateOne() {
+		if (!activeLang) return;
+		setTranslating(true);
+		await app.translateEntries([u.key], activeLang, true, true);
+		setTranslating(false);
+	}
 
 	const edit = (fn: () => void) => {
 		fn();
@@ -137,12 +150,26 @@ export const EntryRow = memo(function EntryRow({
 
 				{activeLang ? (
 					<>
-						<div className={s.cell}>
+						<div className={cx(s.cell, s.targetCell)}>
 							<AutoTextarea
+								className={s.withAction}
 								value={t?.value ?? ''}
-								placeholder="Not translated"
+								placeholder={translating ? 'Translating…' : 'Not translated'}
 								onChange={(v) => edit(() => (ensureTarget(unit, activeLang).value = v))}
 							/>
+							{u.source.trim() && (
+								<button
+									className={cx(s.iconbtn, s.fieldAction, (empty || translating) && s.shown)}
+									title={`Translate with ${TRANSLATOR_LABEL[translator]}`}
+									aria-label="Translate this entry"
+									disabled={translating}
+									// keep the caret in the field while clicking
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={translateOne}
+								>
+									<Icon name="globe" size={13} stroke={1.8} />
+								</button>
+							)}
 						</div>
 
 						<div className={cx(s.cell, s.trailing)}>

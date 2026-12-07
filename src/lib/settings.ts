@@ -1,4 +1,5 @@
 import { proxy } from 'valtio';
+import type { Translator } from './translate';
 
 // Persisted user settings and recent-projects list (stored in localStorage,
 // which survives across launches inside the Tauri webview).
@@ -28,6 +29,9 @@ interface PersistedSettings {
 	indentSize: number;
 	sortOnSave: boolean;
 	deeplApiKey?: string;
+	translator?: Translator;
+	ollamaUrl?: string;
+	ollamaModel?: string;
 }
 
 class Settings {
@@ -37,6 +41,10 @@ class Settings {
 	sortOnSave = false;
 	/** DeepL API key; free-plan keys end in ":fx". */
 	deeplApiKey = '';
+	/** Machine translation backend used by the Translate button. */
+	translator: Translator = 'deepl';
+	ollamaUrl = 'http://localhost:11434';
+	ollamaModel = '';
 	recents: RecentEntry[] = [];
 
 	constructor() {
@@ -49,6 +57,9 @@ class Settings {
 				if (typeof s.indentSize === 'number') this.indentSize = s.indentSize;
 				if (typeof s.sortOnSave === 'boolean') this.sortOnSave = s.sortOnSave;
 				if (typeof s.deeplApiKey === 'string') this.deeplApiKey = s.deeplApiKey;
+				if (s.translator === 'deepl' || s.translator === 'ollama' || s.translator === 'apple') this.translator = s.translator;
+				if (typeof s.ollamaUrl === 'string' && s.ollamaUrl) this.ollamaUrl = s.ollamaUrl;
+				if (typeof s.ollamaModel === 'string') this.ollamaModel = s.ollamaModel;
 			}
 		} catch {
 			/* ignore */
@@ -86,13 +97,27 @@ class Settings {
 		this.persistSettings();
 	}
 
+	setTranslator(t: Translator) {
+		this.translator = t;
+		this.persistSettings();
+	}
+
+	setOllama(url: string, model: string) {
+		this.ollamaUrl = url.trim() || 'http://localhost:11434';
+		this.ollamaModel = model;
+		this.persistSettings();
+	}
+
 	private persistSettings() {
 		if (!hasStorage()) return;
 		const data: PersistedSettings = {
 			indentStyle: this.indentStyle,
 			indentSize: this.indentSize,
 			sortOnSave: this.sortOnSave,
-			deeplApiKey: this.deeplApiKey || undefined
+			deeplApiKey: this.deeplApiKey || undefined,
+			translator: this.translator,
+			ollamaUrl: this.ollamaUrl,
+			ollamaModel: this.ollamaModel || undefined
 		};
 		localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
 	}
