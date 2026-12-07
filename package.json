@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
+    "test": "bun test",
     "tauri": "tauri",
     "app:dev": "tauri dev",
     "app:build": "tauri build",

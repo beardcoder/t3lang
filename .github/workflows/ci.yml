@@ -23,6 +23,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Type check
         run: bun run check
+      - name: Tests
+        run: bun run test
       - name: Build frontend
         run: bun run build
 
