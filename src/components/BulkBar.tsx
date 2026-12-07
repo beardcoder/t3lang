@@ -8,12 +8,14 @@ import s from './BulkBar.module.css';
 export function BulkBar({
 	keys,
 	activeLang,
+	languages,
 	version,
 	states,
 	onClear
 }: {
 	keys: string[];
 	activeLang: string | null;
+	languages: string[];
 	version: XliffVersion;
 	states: readonly string[];
 	onClear: () => void;
@@ -40,6 +42,31 @@ export function BulkBar({
 			</button>
 			<span className={s.count}>{n} selected</span>
 
+			{(activeLang || languages.length > 0) && (
+				<>
+					<span className={s.sep}></span>
+					<select
+						className={s.select}
+						value=""
+						title={activeLang ? `Set ${activeLang} state on all selected entries` : 'Set state in all languages on all selected entries'}
+						onChange={(e) => {
+							const v = e.target.value;
+							app.updateTargets(keys, activeLang ?? languages, (t) => (t.state = v === '__none' ? undefined : v));
+						}}
+					>
+						<option value="" disabled>
+							{activeLang ? 'Set state…' : 'Set state (all languages)…'}
+						</option>
+						<option value="__none">No state</option>
+						{states.map((st) => (
+							<option key={st} value={st}>
+								{st}
+							</option>
+						))}
+					</select>
+				</>
+			)}
+
 			{activeLang && (
 				<>
 					<span className={s.sep}></span>
@@ -60,26 +87,6 @@ export function BulkBar({
 							Apply
 						</button>
 					</form>
-
-					<select
-						className={s.select}
-						value=""
-						title="Set state on all selected entries"
-						onChange={(e) => {
-							const v = e.target.value;
-							app.updateTargets(keys, activeLang, (t) => (t.state = v === '__none' ? undefined : v));
-						}}
-					>
-						<option value="" disabled>
-							Set state…
-						</option>
-						<option value="__none">No state</option>
-						{states.map((st) => (
-							<option key={st} value={st}>
-								{st}
-							</option>
-						))}
-					</select>
 
 					{version === '1.2' && (
 						<>

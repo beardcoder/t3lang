@@ -322,15 +322,17 @@ class AppState {
 	}
 
 	/** Apply the same change to the `lang` target of several entries at once. */
-	updateTargets(keys: Iterable<string>, lang: string, change: (t: TargetEntry, u: CatalogUnit) => void) {
+	updateTargets(keys: Iterable<string>, langs: string | string[], change: (t: TargetEntry, u: CatalogUnit) => void) {
 		const cat = this.active;
 		if (!cat) return;
 		const pick = new Set(keys);
 		let n = 0;
 		for (const u of cat.units) {
 			if (!pick.has(u.key)) continue;
-			if (!u.targets[lang]) u.targets[lang] = { value: '', notes: [] };
-			change(u.targets[lang], u);
+			for (const lang of typeof langs === 'string' ? [langs] : langs) {
+				if (!u.targets[lang]) u.targets[lang] = { value: '', notes: [] };
+				change(u.targets[lang], u);
+			}
 			n++;
 		}
 		if (n === 0) return;
