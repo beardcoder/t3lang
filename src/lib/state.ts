@@ -16,7 +16,7 @@ import {
 	type ScannedFile,
 	type TargetEntry
 } from './project';
-import type { XliffDocument, XliffVersion } from './xliff/types';
+import { isNmtoken, type XliffDocument, type XliffVersion } from './xliff/types';
 import {
 	initialProject,
 	pickDirectory,
@@ -305,6 +305,10 @@ class AppState {
 			this.toast('error', `ID "${id}" already exists`);
 			return null;
 		}
+		if (cat.version === '2.0' && !isNmtoken(id.trim())) {
+			this.toast('error', `ID "${id}" is not valid in XLIFF 2.0 (no spaces or special characters like / # ?)`);
+			return null;
+		}
 		const u = addUnit(cat, id.trim(), source);
 		return u;
 	}
@@ -391,6 +395,13 @@ class AppState {
 			for (const lf of cat.languages) lf.exists = true;
 			cat.dirty = false;
 			this.toast('success', `Saved ${cat.base} (${docs.length} file(s))`);
+			// Saved anyway (no data loss), but the files will not validate against the XLIFF schema.
+			const ids = cat.units.map((u) => u.id);
+			const bad = ids.filter((id, i) => ids.indexOf(id) !== i || (cat.version === '2.0' && !isNmtoken(id)));
+			if (bad.length) {
+				const list = [...new Set(bad)];
+				this.toast('error', `Invalid or duplicate IDs: ${list.slice(0, 5).join(', ')}${list.length > 5 ? ' …' : ''}`);
+			}
 		} catch (e) {
 			this.toast('error', `Save failed: ${e}`);
 		}

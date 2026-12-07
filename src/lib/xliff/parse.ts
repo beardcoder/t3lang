@@ -92,7 +92,7 @@ function collectByTag(children: PoNode[] | undefined, tag: string, into: PoNode[
 }
 
 const KNOWN_UNIT_ATTRS_12 = new Set(['id', 'resname', 'approved', 'xml:space']);
-const KNOWN_UNIT_ATTRS_20 = new Set(['id', 'name']);
+const KNOWN_UNIT_ATTRS_20 = new Set(['id', 'name', 'xml:space']);
 
 function parseV12(fileNode: PoNode): XliffDocument {
 	const fa = attrs(fileNode);
@@ -264,6 +264,7 @@ function parseUnit20(u: PoNode): TransUnit {
 		target: tgt?.value,
 		targetHasMarkup: tgt?.hasMarkup || undefined,
 		state: segAttrs['state'] || undefined,
+		xmlSpace: (a['xml:space'] as 'preserve' | 'default') || undefined,
 		notes,
 		extraAttrs: Object.keys(extraAttrs).length ? extraAttrs : undefined
 	};

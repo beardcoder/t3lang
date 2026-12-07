@@ -194,22 +194,20 @@ export const EntryRow = memo(function EntryRow({
 								onChange={(e) => edit(() => (unit.resname = e.target.value || undefined))}
 							/>
 						</label>
-						{version === '1.2' && (
-							<label className={cx(s.dfield, s.narrow)}>
-								<span>xml:space</span>
-								<select
-									className="mac-input"
-									value={u.xmlSpace ?? ''}
-									onChange={(e) =>
-										edit(() => (unit.xmlSpace = (e.target.value || undefined) as CatalogUnit['xmlSpace']))
-									}
-								>
-									<option value="">unset</option>
-									<option value="preserve">preserve</option>
-									<option value="default">default</option>
-								</select>
-							</label>
-						)}
+						<label className={cx(s.dfield, s.narrow)}>
+							<span>xml:space</span>
+							<select
+								className="mac-input"
+								value={u.xmlSpace ?? ''}
+								onChange={(e) =>
+									edit(() => (unit.xmlSpace = (e.target.value || undefined) as CatalogUnit['xmlSpace']))
+								}
+							>
+								<option value="">auto</option>
+								<option value="preserve">preserve</option>
+								<option value="default">default</option>
+							</select>
+						</label>
 					</div>
 					<div className={s.notes}>
 						<div className={s.notesHead}>

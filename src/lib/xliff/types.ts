@@ -87,3 +87,6 @@ export const XLIFF_20_STATES = ['initial', 'translated', 'reviewed', 'final'] as
 export function statesFor(version: XliffVersion): readonly string[] {
 	return version === '2.0' ? XLIFF_20_STATES : XLIFF_12_STATES;
 }
+
+/** XLIFF 2.0 ids (file, unit) must be XML NMTOKENs: no spaces, slashes, #, etc. */
+export const isNmtoken = (id: string) => /^[\p{L}\p{M}\p{N}._:\-\u00B7]+$/u.test(id);

@@ -46,6 +46,10 @@ export interface LanguageFile {
 	productName?: string;
 	date?: string;
 	fileId?: string;
+	/** File-level notes (v1.2 <header>, v2.0 <file><notes>). */
+	headerNotes?: XliffNote[];
+	/** Unknown <file> attributes, written back on save. */
+	extraFileAttrs?: Record<string, string>;
 }
 
 /** A catalog groups the source file and all its translation files. */
@@ -203,7 +207,9 @@ export function buildCatalog(
 		original: sourceDoc?.original,
 		productName: sourceDoc?.productName,
 		date: sourceDoc?.date,
-		fileId: sourceDoc?.fileId
+		fileId: sourceDoc?.fileId,
+		headerNotes: sourceDoc?.headerNotes,
+		extraFileAttrs: sourceDoc?.extraFileAttrs
 	};
 
 	const languages: LanguageFile[] = translationRefs.map((ref) => {
@@ -215,7 +221,9 @@ export function buildCatalog(
 			original: doc?.original,
 			productName: doc?.productName,
 			date: doc?.date,
-			fileId: doc?.fileId
+			fileId: doc?.fileId,
+			headerNotes: doc?.headerNotes,
+			extraFileAttrs: doc?.extraFileAttrs
 		};
 	});
 	languages.sort((a, b) => a.lang.localeCompare(b.lang));
@@ -287,7 +295,8 @@ export function catalogToDocuments(cat: Catalog): CatalogDocument[] {
 			date: cat.source.date,
 			fileId: cat.source.fileId,
 			units: cat.units.map((u) => unitForLang(u, null)),
-			headerNotes: []
+			headerNotes: cat.source.headerNotes ?? [],
+			extraFileAttrs: cat.source.extraFileAttrs
 		}
 	});
 
@@ -305,7 +314,8 @@ export function catalogToDocuments(cat: Catalog): CatalogDocument[] {
 				date: lf.date,
 				fileId: lf.fileId,
 				units: cat.units.map((u) => unitForLang(u, lf.lang)),
-				headerNotes: []
+				headerNotes: lf.headerNotes ?? [],
+				extraFileAttrs: lf.extraFileAttrs
 			}
 		});
 	}
