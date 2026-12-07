@@ -77,6 +77,8 @@ export const EntryRow = memo(function EntryRow({
 
 	const t = activeLang ? u.targets[activeLang] : undefined;
 	const empty = activeLang ? !(t?.value ?? '').trim() : false;
+	// Offer one-click translation only where a translation is still missing.
+	const showTranslate = (empty || translating) && !!u.source.trim();
 
 	async function translateOne() {
 		if (!activeLang) return;
@@ -152,14 +154,14 @@ export const EntryRow = memo(function EntryRow({
 					<>
 						<div className={cx(s.cell, s.targetCell)}>
 							<AutoTextarea
-								className={s.withAction}
+								className={cx(showTranslate && s.withAction)}
 								value={t?.value ?? ''}
 								placeholder={translating ? 'Translating…' : 'Not translated'}
 								onChange={(v) => edit(() => (ensureTarget(unit, activeLang).value = v))}
 							/>
-							{u.source.trim() && (
+							{showTranslate && (
 								<button
-									className={cx(s.iconbtn, s.fieldAction, (empty || translating) && s.shown)}
+									className={cx(s.iconbtn, s.fieldAction)}
 									title={`Translate with ${TRANSLATOR_LABEL[translator]}`}
 									aria-label="Translate this entry"
 									disabled={translating}

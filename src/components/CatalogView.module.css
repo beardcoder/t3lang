@@ -609,7 +609,7 @@
 	padding-bottom: 64px;
 }
 
-/* Translate button inside the target field: always shown on empty fields, else on hover/focus. */
+/* Translate button inside an empty target field. */
 .targetCell {
 	position: relative;
 }
@@ -621,14 +621,6 @@
 	top: 50%;
 	right: 10px;
 	translate: 0 -50%;
-	opacity: 0;
-	transition: opacity 0.1s ease;
-}
-.fieldAction.shown,
-.row:hover .fieldAction,
-.targetCell:focus-within .fieldAction,
-.fieldAction:focus-visible {
-	opacity: 1;
 }
 .fieldAction:disabled {
 	cursor: progress;
