@@ -194,7 +194,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 				</div>
 			</section>
 
-			<p className={s.version}>t3lang v3.5.0</p>
+			<p className={s.version}>t3lang v3.5.1</p>
 		</Modal>
 	);
 }
