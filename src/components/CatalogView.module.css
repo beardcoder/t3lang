@@ -618,8 +618,9 @@
 }
 .fieldAction {
 	position: absolute;
-	top: 7px;
+	top: 50%;
 	right: 10px;
+	translate: 0 -50%;
 	opacity: 0;
 	transition: opacity 0.1s ease;
 }
