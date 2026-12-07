@@ -29,6 +29,15 @@ export function BulkBar({
 		setText('');
 	}
 
+	function translate() {
+		if (!activeLang) return;
+		const filled = keys.filter((k) => app.active?.units.find((u) => u.key === k)?.targets[activeLang]?.value.trim()).length;
+		const overwrite =
+			filled > 0 &&
+			confirm(`${filled} of ${n} selected entries already have a ${activeLang} translation.\n\nOK overwrites them, Cancel translates only the empty ones.`);
+		void app.translateWithDeepl(keys, activeLang, overwrite);
+	}
+
 	function remove() {
 		if (!confirm(`Delete ${n} ${n === 1 ? 'entry' : 'entries'}? This removes them from all languages.`)) return;
 		app.removeUnits(keys);
@@ -106,6 +115,10 @@ export function BulkBar({
 							</button>
 						</>
 					)}
+
+					<button className={s.textBtn} onClick={translate} title={`Translate the selected entries into ${activeLang} with DeepL`}>
+						<Icon name="globe" size={12} stroke={2} /> DeepL
+					</button>
 
 					<span className={s.sep}></span>
 					<button

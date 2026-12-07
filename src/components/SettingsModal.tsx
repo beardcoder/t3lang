@@ -83,6 +83,24 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 			</section>
 
 			<section className={s.section}>
+				<h3>DeepL</h3>
+				<p className={s.hint}>
+					API key for machine translation (select entries, then <b>DeepL</b> in the bar below). Free-plan keys end in{' '}
+					<code>:fx</code>. Stored unencrypted on this computer.
+				</p>
+				<input
+					className="mac-input"
+					type="password"
+					aria-label="DeepL API key"
+					placeholder="DeepL API key"
+					autoComplete="off"
+					spellCheck={false}
+					defaultValue={snap.deeplApiKey}
+					onChange={(e) => settings.setDeeplApiKey(e.target.value)}
+				/>
+			</section>
+
+			<section className={s.section}>
 				<h3>Command line</h3>
 				<p className={s.hint}>
 					Install a <code>t3lang</code> command so you can run <code>t3lang /path/to/folder</code> from the terminal.

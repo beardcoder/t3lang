@@ -27,6 +27,7 @@ interface PersistedSettings {
 	indentStyle: IndentStyle;
 	indentSize: number;
 	sortOnSave: boolean;
+	deeplApiKey?: string;
 }
 
 class Settings {
@@ -34,6 +35,8 @@ class Settings {
 	indentSize = 2;
 	/** Sort entries alphabetically by key whenever a catalog is saved. */
 	sortOnSave = false;
+	/** DeepL API key; free-plan keys end in ":fx". */
+	deeplApiKey = '';
 	recents: RecentEntry[] = [];
 
 	constructor() {
@@ -45,6 +48,7 @@ class Settings {
 				if (s.indentStyle === 'tab' || s.indentStyle === 'space') this.indentStyle = s.indentStyle;
 				if (typeof s.indentSize === 'number') this.indentSize = s.indentSize;
 				if (typeof s.sortOnSave === 'boolean') this.sortOnSave = s.sortOnSave;
+				if (typeof s.deeplApiKey === 'string') this.deeplApiKey = s.deeplApiKey;
 			}
 		} catch {
 			/* ignore */
@@ -77,12 +81,18 @@ class Settings {
 		this.persistSettings();
 	}
 
+	setDeeplApiKey(key: string) {
+		this.deeplApiKey = key.trim();
+		this.persistSettings();
+	}
+
 	private persistSettings() {
 		if (!hasStorage()) return;
 		const data: PersistedSettings = {
 			indentStyle: this.indentStyle,
 			indentSize: this.indentSize,
-			sortOnSave: this.sortOnSave
+			sortOnSave: this.sortOnSave,
+			deeplApiKey: this.deeplApiKey || undefined
 		};
 		localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
 	}

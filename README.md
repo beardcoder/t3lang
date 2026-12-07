@@ -10,6 +10,8 @@ explorer and editor (reaching up into the hidden titlebar), language tabs, and a
 status bar. Select several entries (checkbox, ⇧-click for a range, ⌘A for all) to
 set a translation, state or approval on all of them at once (the state menu can
 also apply to every language).
+With a DeepL API key in Settings, the **DeepL** button machine-translates the
+selected entries into the open language.
 Keyboard: ⌘S save all, ⌘F search, ⌘A select all, ⌘, settings.
 
 ## Download & install

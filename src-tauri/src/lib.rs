@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
@@ -6,6 +6,67 @@ use walkdir::WalkDir;
 
 /// Project folder passed on the command line (if any), resolved at startup.
 struct LaunchArgs(Mutex<Option<String>>);
+
+#[derive(Deserialize)]
+struct DeeplResponse {
+    translations: Vec<DeeplText>,
+}
+
+#[derive(Deserialize)]
+struct DeeplText {
+    text: String,
+}
+
+/// Translate texts with DeepL. Runs in Rust because the DeepL API does not allow browser (CORS) requests.
+/// `xml` turns on DeepL's XML tag handling for texts that contain inline markup.
+#[tauri::command]
+async fn deepl_translate(
+    api_key: String,
+    texts: Vec<String>,
+    source_lang: String,
+    target_lang: String,
+    xml: bool,
+) -> Result<Vec<String>, String> {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        // Same provider the updater installs; aws-lc-rs (post-quantum) would add a large C dependency.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    let key = api_key.trim();
+    // Free-plan keys end in ":fx" and must use the free endpoint.
+    let host = if key.ends_with(":fx") {
+        "api-free.deepl.com"
+    } else {
+        "api.deepl.com"
+    };
+    let mut body = serde_json::json!({
+        "text": texts,
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+        "preserve_formatting": true
+    });
+    if xml {
+        body["tag_handling"] = "xml".into();
+    }
+    let res = reqwest::Client::new()
+        .post(format!("https://{host}/v2/translate"))
+        .header("Authorization", format!("DeepL-Auth-Key {key}"))
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach DeepL: {e}"))?;
+    let status = res.status();
+    if !status.is_success() {
+        let detail = res.text().await.unwrap_or_default();
+        return Err(match status.as_u16() {
+            403 => "DeepL rejected the API key".to_string(),
+            456 => "DeepL quota exceeded".to_string(),
+            _ => format!("DeepL error {status}: {detail}"),
+        });
+    }
+    let data: DeeplResponse = res.json().await.map_err(|e| e.to_string())?;
+    Ok(data.translations.into_iter().map(|t| t.text).collect())
+}
 
 /// Returns the project folder the app was launched with (`t3lang <folder>`).
 #[tauri::command]
@@ -193,7 +254,8 @@ pub fn run() {
             file_exists,
             trash_paths,
             initial_project,
-            install_cli
+            install_cli,
+            deepl_translate
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

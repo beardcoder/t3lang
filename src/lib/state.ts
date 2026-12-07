@@ -1,6 +1,7 @@
 import { proxy, snapshot } from 'valtio';
 import { parseXliff } from './xliff/parse';
 import { serializeXliff } from './xliff/serialize';
+import { deeplTranslate } from './deepl';
 import { settings, type RecentEntry } from './settings';
 import {
 	addLanguageToCatalog,
@@ -342,6 +343,43 @@ class AppState {
 		if (n === 0) return;
 		cat.dirty = true;
 		this.toast('success', `Updated ${n} ${n === 1 ? 'entry' : 'entries'}`);
+	}
+
+	/** Machine-translate the source of the given entries into `lang` with DeepL. */
+	async translateWithDeepl(keys: Iterable<string>, lang: string, overwrite: boolean) {
+		const cat = this.active;
+		if (!cat) return;
+		if (!settings.deeplApiKey) {
+			this.toast('error', 'Add your DeepL API key in Settings (⌘,)');
+			return;
+		}
+		const pick = new Set(keys);
+		const units = cat.units.filter(
+			(u) => pick.has(u.key) && u.source.trim() && (overwrite || !(u.targets[lang]?.value ?? '').trim())
+		);
+		if (!units.length) {
+			this.toast('info', 'Nothing to translate');
+			return;
+		}
+		this.toast('info', `Translating ${units.length} ${units.length === 1 ? 'entry' : 'entries'} with DeepL…`);
+		try {
+			// Markup and plain text go in separate requests: XML tag handling would mangle a plain `&` or `<`.
+			for (const markup of [false, true]) {
+				const group = units.filter((u) => !!u.sourceHasMarkup === markup);
+				if (!group.length) continue;
+				const texts = await deeplTranslate(settings.deeplApiKey, group.map((u) => u.source), cat.sourceLanguage, lang, markup);
+				group.forEach((u, i) => {
+					const t = (u.targets[lang] ??= { value: '', notes: [] });
+					t.value = texts[i];
+					t.hasMarkup = markup || undefined;
+					t.state = 'translated';
+				});
+				cat.dirty = true;
+			}
+			this.toast('success', `Translated ${units.length} ${units.length === 1 ? 'entry' : 'entries'} into ${lang}`);
+		} catch (e) {
+			this.toast('error', `DeepL: ${e}`);
+		}
 	}
 
 	duplicateUnit(key: string) {
