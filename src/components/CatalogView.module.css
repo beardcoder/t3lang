@@ -468,14 +468,6 @@
 	margin: 0;
 }
 
-.chromeStart {
-	display: flex;
-	align-items: center;
-	/* leave room for the native traffic lights */
-	padding-left: 72px;
-	padding-right: 4px;
-	flex-shrink: 0;
-}
 .crumbSeg {
 	display: inline-flex;
 	align-items: center;

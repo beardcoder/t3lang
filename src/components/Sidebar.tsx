@@ -18,12 +18,10 @@ function completeness(cat: Catalog): number {
 
 export function Sidebar({
 	onNewCatalog,
-	onAddLanguage,
-	onToggleSidebar
+	onAddLanguage
 }: {
 	onNewCatalog: () => void;
 	onAddLanguage: () => void;
-	onToggleSidebar: () => void;
 }) {
 	const snap = useSnapshot(app);
 	const [filter, setFilter] = useState('');
@@ -48,12 +46,8 @@ export function Sidebar({
 
 	return (
 		<aside className={`island ${s.sidebar}`}>
-			{/* Window chrome row: the native traffic lights sit on the left. */}
-			<div className={s.chrome} data-tauri-drag-region>
-				<button className="tool-btn" onClick={onToggleSidebar} title="Hide sidebar (⌘B)" aria-label="Hide sidebar">
-					<Icon name="sidebar" size={16} stroke={1.6} />
-				</button>
-			</div>
+			{/* Window chrome row: hosts the native traffic lights. */}
+			<div className={s.chrome} data-tauri-drag-region />
 
 			<header className={s.paneHead}>
 				<span className={s.paneTitle}>{snap.projectName || 'Catalogs'}</span>

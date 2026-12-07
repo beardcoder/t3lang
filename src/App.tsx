@@ -19,7 +19,6 @@ let booted = false;
 export function App() {
 	const snap = useSnapshot(app);
 	const [settingsOpen, setSettingsOpen] = useState(false);
-	const [sidebarOpen, setSidebarOpen] = useState(true);
 	const [activeLang, setActiveLang] = useState<string | null>(null);
 	const searchRef = useRef<HTMLInputElement>(null);
 
@@ -111,9 +110,6 @@ export function App() {
 			if (key === 's') {
 				e.preventDefault();
 				app.saveAll();
-			} else if (key === 'b') {
-				e.preventDefault();
-				setSidebarOpen((v) => !v);
 			} else if (key === 'f' && app.active) {
 				e.preventDefault();
 				searchRef.current?.focus();
@@ -138,22 +134,16 @@ export function App() {
 		};
 	}, []);
 
-	const toggleSidebar = () => setSidebarOpen((v) => !v);
-
 	return (
 		<>
 			<div className={s.window}>
 				<div className={s.workbench}>
-					{sidebarOpen && (
-						<Sidebar onNewCatalog={openNew} onAddLanguage={openLang} onToggleSidebar={toggleSidebar} />
-					)}
+					<Sidebar onNewCatalog={openNew} onAddLanguage={openLang} />
 					<main className={s.content}>
 						<CatalogView
 							activeLang={activeLang}
 							setActiveLang={setActiveLang}
 							searchRef={searchRef}
-							sidebarOpen={sidebarOpen}
-							onToggleSidebar={toggleSidebar}
 							onAddUnit={openUnit}
 							onAddLanguage={openLang}
 							onNewCatalog={openNew}

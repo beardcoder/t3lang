@@ -4,13 +4,6 @@
 	background: var(--island-sidebar);
 	display: flex;
 	flex-direction: column;
-	animation: sidebarIn 0.18s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-@keyframes sidebarIn {
-	from {
-		opacity: 0;
-		margin-left: calc(-1 * var(--sidebar-w));
-	}
 }
 
 /* Hosts the native traffic lights (positioned in tauri.conf.json). */

@@ -1,18 +1,15 @@
-import type { ReactNode } from 'react';
 import { useSnapshot } from 'valtio';
 import { app } from '../lib/state';
 import { settings } from '../lib/settings';
 import { Icon } from './Icon';
 import s from './Welcome.module.css';
 
-export function Welcome({ onNewCatalog, chromeStart }: { onNewCatalog: () => void; chromeStart?: ReactNode }) {
+export function Welcome({ onNewCatalog }: { onNewCatalog: () => void }) {
 	const { recents } = useSnapshot(settings);
 
 	return (
 		<div className={`island ${s.welcome}`}>
-			<div className={s.chrome} data-tauri-drag-region>
-				{chromeStart}
-			</div>
+			<div className={s.chrome} data-tauri-drag-region />
 			<div className={s.inner}>
 				<div className={s.hero}>
 					<div aria-hidden="true">

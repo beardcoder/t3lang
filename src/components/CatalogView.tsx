@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useSnapshot } from 'valtio';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -24,8 +24,6 @@ export function CatalogView({
 	activeLang,
 	setActiveLang,
 	searchRef,
-	sidebarOpen,
-	onToggleSidebar,
 	onAddUnit,
 	onAddLanguage,
 	onNewCatalog,
@@ -34,8 +32,6 @@ export function CatalogView({
 	activeLang: string | null;
 	setActiveLang: (lang: string | null) => void;
 	searchRef: RefObject<HTMLInputElement | null>;
-	sidebarOpen: boolean;
-	onToggleSidebar: () => void;
 	onAddUnit: () => void;
 	onAddLanguage: () => void;
 	onNewCatalog: () => void;
@@ -102,16 +98,7 @@ export function CatalogView({
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, []);
 
-	// With the sidebar hidden, the editor's top row hosts the traffic lights + toggle.
-	const chromeStart: ReactNode = sidebarOpen ? null : (
-		<div className={s.chromeStart}>
-			<button className="tool-btn" onClick={onToggleSidebar} title="Show sidebar (⌘B)" aria-label="Show sidebar">
-				<Icon name="sidebar" size={16} stroke={1.6} />
-			</button>
-		</div>
-	);
-
-	if (!cat) return <Welcome onNewCatalog={onNewCatalog} chromeStart={chromeStart} />;
+	if (!cat) return <Welcome onNewCatalog={onNewCatalog} />;
 
 	const live = app.active!;
 	const states = statesFor(cat.version);
@@ -151,7 +138,6 @@ export function CatalogView({
 		<div className={`island ${s.editor}`}>
 			{/* Language tabs + catalog actions — doubles as the window's drag area */}
 			<header className={s.tabbar} data-tauri-drag-region>
-				{chromeStart}
 				<div className={s.tabs} role="tablist">
 					<span className={cx(s.tab, s.source)} title={`Source language: ${languageLabel(cat.sourceLanguage)}`}>
 						<Icon name="globe" size={12} stroke={1.7} />
@@ -314,6 +300,7 @@ export function CatalogView({
 				<BulkBar
 					keys={selectedKeys}
 					activeLang={activeLang}
+					languages={cat.languages.map((l) => l.lang)}
 					version={cat.version}
 					states={states}
 					onClear={clearSelection}
