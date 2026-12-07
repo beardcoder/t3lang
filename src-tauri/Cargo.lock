@@ -3598,7 +3598,7 @@ dependencies = [
 
 [[package]]
 name = "t3lang"
-version = "3.5.1"
+version = "3.5.2"
 dependencies = [
  "reqwest",
  "rustls",
