@@ -48,20 +48,28 @@ export function BulkBar({
 					<select
 						className={s.select}
 						value=""
-						title={activeLang ? `Set ${activeLang} state on all selected entries` : 'Set state in all languages on all selected entries'}
+						title="Set state on all selected entries"
 						onChange={(e) => {
-							const v = e.target.value;
-							app.updateTargets(keys, activeLang ?? languages, (t) => (t.state = v === '__none' ? undefined : v));
+							const [scope, v] = e.target.value.split('|');
+							const langs = scope === 'all' ? languages : activeLang!;
+							app.updateTargets(keys, langs, (t) => (t.state = v === '__none' ? undefined : v));
 						}}
 					>
 						<option value="" disabled>
-							{activeLang ? 'Set state…' : 'Set state (all languages)…'}
+							Set state…
 						</option>
-						<option value="__none">No state</option>
-						{states.map((st) => (
-							<option key={st} value={st}>
-								{st}
-							</option>
+						{[
+							...(activeLang ? [{ scope: 'one', label: activeLang }] : []),
+							...(languages.length > 1 || !activeLang ? [{ scope: 'all', label: 'All languages' }] : [])
+						].map((g) => (
+							<optgroup key={g.scope} label={g.label}>
+								<option value={`${g.scope}|__none`}>No state</option>
+								{states.map((st) => (
+									<option key={st} value={`${g.scope}|${st}`}>
+										{st}
+									</option>
+								))}
+							</optgroup>
 						))}
 					</select>
 				</>
